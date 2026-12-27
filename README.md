@@ -7,7 +7,7 @@ Made since Stanford uses Microsoft/Outlook for all student emails.
 1. Restores Chrome’s normal page pinch zoom in Outlook.
 2. Keeps normal sideways scrolling available when the page is zoomed in.
 3. Makes the Archive button wider and ensures icon-only versions have one clear label, including when Outlook finishes building the Ribbon after a reload.
-4. Adds `−`/`+`/Reset controls and `-`/`=` keyboard shortcuts that resize only the open mail (the reading pane), from 50% to 300% in 5% steps. Outlook's menus, folders and toolbars stay the same size.
+4. Adds `−`/`+`/Reset controls and `-`/`=` keyboard shortcuts that resize only the open mail (the reading pane), from 50% to 300% in 5% steps. Outlook's menus, folders and toolbars stay the same size. The controls and shortcuts work in Mail only: Calendar, event windows and other dialogs are never resized.
 5. Blocks Control+scroll (mouse wheel or trackpad) from resizing Outlook, and resets to 100% if you try. Pinch zoom still works.
 6. Adds a **Reset zoom to 100%** button in the popup.
 7. Adds saved popup toggles for every feature and the extension as a whole.

@@ -30,6 +30,7 @@ The extension now restores the interaction the user actually wants: pinching in 
 4. **Mail size controls**
    - `−`, `+` and Reset appear top-right with an open email. `=` and `-` do the same (numeric keypad too).
    - They scale only the mail: CSS `zoom` on the children of `#ReadingPaneContainerId`, or on every message body when there is no reading pane. Outlook's navigation and toolbars must not change, so do not use Chrome page zoom for this (the user rejected it).
+   - Mail only: nothing is scaled, shown or bound unless the path starts with `/mail`, and never inside a dialog. The controls hide while a modal dialog is open. Calendar reuses `role="document"`, so selectors alone are not enough.
    - Scale every message, never just the first `[role="document"]`: in a thread that one is often scrolled out of view, so only the percentage appears to change.
    - The size is saved as `mailScale`. Reset also returns Chrome's page zoom to default through `src/background.js`.
    - Shortcuts apply only while an email is open, without modifier keys, and never in inputs or editors.

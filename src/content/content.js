@@ -21,12 +21,16 @@ const MAIL_ATTRIBUTE = 'data-enhanced-outlook-mail';
 // The reading pane in Outlook on the web. Its children are scaled, not the
 // pane itself, so the pane keeps its place in the page.
 const READING_PANE_SELECTOR = '#ReadingPaneContainerId';
-// Fallback for views without that pane, such as a message in its own window.
+// Fallback for mail views without that pane, such as a message in its own window.
 const MESSAGE_BODY_SELECTOR = [
   '[role="document"]',
   '[aria-label="Message body"]',
   '[id^="UniqueMessageBody"]'
 ].join(',');
+// Mail sizing exists on mail pages only. Calendar, people and the rest use the
+// same roles (role="document", "Message body"), so the address decides first.
+const MAIL_PATH = /^\/mail(\/|$)/;
+const DIALOG_SELECTOR = '[role="dialog"], [role="alertdialog"]';
 
 const ARCHIVE_CONTROL_SELECTOR = [
   '[data-automation-type="RibbonButton"][label="Archive"]',
@@ -198,6 +202,10 @@ document.addEventListener('keydown', (event) => {
 
 startOutlookDomObserver();
 
+// Switching between Mail and Calendar changes the address without a page load.
+window.navigation?.addEventListener('currententrychange', queueZoomControlsUpdate);
+window.addEventListener('popstate', queueZoomControlsUpdate);
+
 function applyVisualSettings() {
   if (!document.documentElement) {
     document.addEventListener('DOMContentLoaded', applyVisualSettings, { once: true });
@@ -250,17 +258,29 @@ function queueZoomControlsUpdate() {
 }
 
 function findEmailContent() {
-  if (window.top !== window) return document.body;
-  return document.querySelector(`${READING_PANE_SELECTOR}, ${MESSAGE_BODY_SELECTOR}`);
+  // Inside a mail frame, the top page's address says which part of Outlook this is.
+  if (window.top !== window) {
+    try { return MAIL_PATH.test(window.top.location.pathname) ? document.body : null; } catch { return null; }
+  }
+  // A dialog over the mail (new event, event details) takes the controls away.
+  if ([...document.querySelectorAll('[aria-modal="true"]')].some(isShown)) return null;
+  return findMailParts()[0] || null;
+}
+
+function isShown(element) {
+  return element.getClientRects().length > 0 && getComputedStyle(element).visibility !== 'hidden';
 }
 
 // Every part of the open mail: the whole reading pane when there is one,
-// otherwise each message body (not just the first one in a thread).
+// otherwise each message body (not just the first one in a thread). Nothing
+// outside Mail, inside a dialog, or in an editor outside the reading pane.
 function findMailParts() {
+  if (!MAIL_PATH.test(window.location.pathname)) return [];
   const pane = document.querySelector(READING_PANE_SELECTOR);
-  if (pane) return [...pane.children];
+  if (pane) return pane.closest(DIALOG_SELECTOR) ? [] : [...pane.children];
   return [...document.querySelectorAll(MESSAGE_BODY_SELECTOR)].filter(
-    (body) => !body.parentElement?.closest(MESSAGE_BODY_SELECTOR)
+    (body) => !body.closest(DIALOG_SELECTOR) && !body.isContentEditable &&
+      !body.parentElement?.closest(MESSAGE_BODY_SELECTOR)
   );
 }
 
