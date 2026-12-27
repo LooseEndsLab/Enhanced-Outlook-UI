@@ -7,16 +7,26 @@ const DEFAULTS = {
   nativePinch: true,
   blockCtrlScroll: true,
   archiveButton: true,
-  emailSizeControls: true
+  emailSizeControls: true,
+  mailScale: 1
 };
 let settings = { ...DEFAULTS };
 let archiveLabelUpdateQueued = false;
 let zoomControlsQueued = false;
-let pageZoom = 1;
 let zoomControls;
 const ARCHIVE_LABEL_CLASS = 'enhanced-outlook-archive-label';
-const ZOOM_MIN = 0.8;
-const ZOOM_MAX = 1.6;
+const SCALE_MIN = 0.8;
+const SCALE_MAX = 1.6;
+const MAIL_ATTRIBUTE = 'data-enhanced-outlook-mail';
+// The reading pane in Outlook on the web. Its children are scaled, not the
+// pane itself, so the pane keeps its place in the page.
+const READING_PANE_SELECTOR = '#ReadingPaneContainerId';
+// Fallback for views without that pane, such as a message in its own window.
+const MESSAGE_BODY_SELECTOR = [
+  '[role="document"]',
+  '[aria-label="Message body"]',
+  '[id^="UniqueMessageBody"]'
+].join(',');
 
 const ARCHIVE_CONTROL_SELECTOR = [
   '[data-automation-type="RibbonButton"][label="Archive"]',
@@ -124,24 +134,25 @@ watchControlKey(window);
 // Email frames also need to know when Control was pressed in the main page.
 try { if (window.top !== window) watchControlKey(window.top); } catch { /* cross-origin parent */ }
 
-// The background worker owns Chrome's page zoom and replies with the result.
-function requestZoom(action) {
-  chrome.runtime.sendMessage({ type: 'zoom', action }, (response) => {
-    if (!chrome.runtime.lastError && response) showZoom(response.zoom);
-  });
-}
-
-function showZoom(zoom) {
-  pageZoom = zoom;
+// Only the mail is scaled by the − and + controls. The value is saved, and the
+// storage listener above applies it.
+function setMailScale(scale) {
+  settings.mailScale = Math.min(SCALE_MAX, Math.max(SCALE_MIN, Math.round(scale * 10) / 10));
+  chrome.storage.sync.set({ mailScale: settings.mailScale });
   queueZoomControlsUpdate();
 }
 
+function changeMailScale(direction) {
+  setMailScale(settings.mailScale + (direction === 'in' ? 0.1 : -0.1));
+}
+
+// Back to 100%: the mail size, plus Chrome's page zoom in case that moved too.
 function resetView() {
-  requestZoom('reset');
+  setMailScale(1);
+  chrome.runtime.sendMessage({ type: 'reset-zoom' });
 }
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  if (message?.type === 'zoom-changed') showZoom(message.zoom);
   if (message?.type !== 'reset-view') return;
   resetView();
   if (window.top === window) sendResponse({ ok: true });
@@ -182,11 +193,10 @@ document.addEventListener('keydown', (event) => {
   if (!direction) return;
 
   event.preventDefault();
-  requestZoom(direction);
+  changeMailScale(direction);
 }, { capture: true });
 
 startOutlookDomObserver();
-if (window.top === window) requestZoom('get');
 
 function applyVisualSettings() {
   if (!document.documentElement) {
@@ -232,33 +242,54 @@ function queueZoomControlsUpdate() {
   zoomControlsQueued = true;
   requestAnimationFrame(() => {
     zoomControlsQueued = false;
-    // Shown with an open email, and whenever zoomed so there is always a way back.
-    const show = settings.enabled && settings.emailSizeControls &&
-      (findEmailContent() || Math.abs(pageZoom - 1) > 0.001);
-    if (show) ensureZoomControls();
+    const on = settings.enabled && settings.emailSizeControls;
+    applyMailScale(on ? settings.mailScale : 1);
+    if (on && findEmailContent()) ensureZoomControls();
     else removeZoomControls();
   });
 }
 
 function findEmailContent() {
   if (window.top !== window) return document.body;
-  return document.querySelector('[role="document"]');
+  return document.querySelector(`${READING_PANE_SELECTOR}, ${MESSAGE_BODY_SELECTOR}`);
+}
+
+// Every part of the open mail: the whole reading pane when there is one,
+// otherwise each message body (not just the first one in a thread).
+function findMailParts() {
+  const pane = document.querySelector(READING_PANE_SELECTOR);
+  if (pane) return [...pane.children];
+  return [...document.querySelectorAll(MESSAGE_BODY_SELECTOR)].filter(
+    (body) => !body.parentElement?.closest(MESSAGE_BODY_SELECTOR)
+  );
+}
+
+function applyMailScale(scale) {
+  const parts = scale === 1 ? [] : findMailParts();
+  for (const element of document.querySelectorAll(`[${MAIL_ATTRIBUTE}]`)) {
+    if (!parts.includes(element)) element.removeAttribute(MAIL_ATTRIBUTE);
+  }
+  document.documentElement.style.setProperty('--enhanced-outlook-mail-scale', scale);
+  for (const element of parts) {
+    if (!element.hasAttribute(MAIL_ATTRIBUTE)) element.setAttribute(MAIL_ATTRIBUTE, '');
+  }
 }
 
 function ensureZoomControls() {
   if (!zoomControls) {
     zoomControls = document.createElement('div');
     zoomControls.className = 'enhanced-outlook-zoom-controls';
-    zoomControls.setAttribute('aria-label', 'Zoom controls');
+    zoomControls.setAttribute('aria-label', 'Mail size controls');
     zoomControls.innerHTML = [
-      '<button type="button" data-zoom="out" aria-label="Zoom out">−</button>',
+      '<button type="button" data-zoom="out" aria-label="Smaller mail">−</button>',
       '<span aria-live="polite"></span>',
-      '<button type="button" data-zoom="in" aria-label="Zoom in">+</button>',
-      '<button type="button" data-zoom="reset" title="Reset zoom to 100%">Reset</button>'
+      '<button type="button" data-zoom="in" aria-label="Larger mail">+</button>',
+      '<button type="button" data-zoom="reset" title="Reset to 100%">Reset</button>'
     ].join('');
     zoomControls.addEventListener('click', (event) => {
       const action = event.target.closest('button')?.dataset.zoom;
-      if (action) requestZoom(action);
+      if (action === 'reset') resetView();
+      else if (action) changeMailScale(action);
     });
     document.body.append(zoomControls);
   }
@@ -268,10 +299,10 @@ function ensureZoomControls() {
 // Only touch the DOM when something differs, or the observer would loop.
 function updateZoomControls() {
   const label = zoomControls.querySelector('span');
-  const text = `${Math.round(pageZoom * 100)}%`;
+  const text = `${Math.round(settings.mailScale * 100)}%`;
   if (label.textContent !== text) label.textContent = text;
-  zoomControls.querySelector('[data-zoom="out"]').disabled = pageZoom <= ZOOM_MIN + 0.001;
-  zoomControls.querySelector('[data-zoom="in"]').disabled = pageZoom >= ZOOM_MAX - 0.001;
+  zoomControls.querySelector('[data-zoom="out"]').disabled = settings.mailScale <= SCALE_MIN;
+  zoomControls.querySelector('[data-zoom="in"]').disabled = settings.mailScale >= SCALE_MAX;
 }
 
 function removeZoomControls() {

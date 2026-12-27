@@ -7,7 +7,7 @@ Made since Stanford uses Microsoft/Outlook for all student emails.
 1. Restores Chrome’s normal page pinch zoom in Outlook.
 2. Keeps normal sideways scrolling available when the page is zoomed in.
 3. Makes the Archive button wider and ensures icon-only versions have one clear label, including when Outlook finishes building the Ribbon after a reload.
-4. Adds `−`/`+`/Reset controls and `-`/`=` keyboard shortcuts that change Chrome's page zoom for Outlook, from 80% to 160%.
+4. Adds `−`/`+`/Reset controls and `-`/`=` keyboard shortcuts that resize only the open mail (the reading pane), from 80% to 160%. Outlook's menus, folders and toolbars stay the same size.
 5. Blocks Control+scroll (mouse wheel or trackpad) from resizing Outlook, and resets to 100% if you try. Pinch zoom still works.
 6. Adds a **Reset zoom to 100%** button in the popup.
 7. Adds saved popup toggles for every feature and the extension as a whole.
@@ -26,7 +26,7 @@ The toolbar icon is an orange envelope on olive green.
 6. Open or reload Microsoft 365 Outlook Web (`outlook.office.com` or `outlook.cloud.microsoft`).
 7. Pinch anywhere in Outlook to use Chrome's normal page zoom. Click the extension icon to toggle the features on or off.
 
-With an email open, press `=` to zoom in or `-` to zoom out. Numeric keypad `+`/`−` work too. These shortcuts are inactive while typing in search or composing an email.
+With an email open, press `=` to make the mail larger or `-` to make it smaller. Numeric keypad `+`/`−` work too. These shortcuts are inactive while typing in search or composing an email.
 
 After changing any extension files, return to `chrome://extensions`, click the extension's reload icon, and refresh the Outlook tab.
 

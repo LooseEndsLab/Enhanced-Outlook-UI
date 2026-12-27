@@ -29,6 +29,10 @@ html[data-enhanced-outlook-archive-button="true"] .enhanced-outlook-archive-labe
   white-space: nowrap;
 }
 
+[data-enhanced-outlook-mail] {
+  zoom: var(--enhanced-outlook-mail-scale, 1) !important;
+}
+
 .enhanced-outlook-zoom-controls {
   align-items: center;
   background: #fff;
