@@ -42,7 +42,7 @@ The extension now restores the interaction the user actually wants: pinching in 
 | Path | Responsibility |
 | --- | --- |
 | `manifest.json` | MV3 manifest, Outlook-only host matches, content stylesheet/script, popup registration. |
-| `src/assets/` | Extension artwork: cardinal-red `icon.svg` source plus PNG sizes Chrome loads in the toolbar and Extensions page. |
+| `src/assets/` | Extension artwork: olive-and-orange envelope `icon.svg` source plus PNG sizes Chrome loads in the toolbar and Extensions page. |
 | `src/content/content.js` | Native-pinch pass-through, Archive-label detection, and zoom controls. |
 | `src/styles/outlook.css` | Small Outlook visual customizations: Archive command and zoom controls. |
 | `src/popup/` | Popup HTML, CSS, and JavaScript for the enabled-state controls. |
