@@ -15,8 +15,8 @@ let archiveLabelUpdateQueued = false;
 let zoomControlsQueued = false;
 let zoomControls;
 const ARCHIVE_LABEL_CLASS = 'enhanced-outlook-archive-label';
-const SCALE_MIN = 0.8;
-const SCALE_MAX = 1.6;
+const SCALE_MIN = 0.5;
+const SCALE_MAX = 3;
 const MAIL_ATTRIBUTE = 'data-enhanced-outlook-mail';
 // The reading pane in Outlook on the web. Its children are scaled, not the
 // pane itself, so the pane keeps its place in the page.
