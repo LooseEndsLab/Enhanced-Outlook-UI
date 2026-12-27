@@ -137,13 +137,13 @@ try { if (window.top !== window) watchControlKey(window.top); } catch { /* cross
 // Only the mail is scaled by the − and + controls. The value is saved, and the
 // storage listener above applies it.
 function setMailScale(scale) {
-  settings.mailScale = Math.min(SCALE_MAX, Math.max(SCALE_MIN, Math.round(scale * 10) / 10));
+  settings.mailScale = Math.min(SCALE_MAX, Math.max(SCALE_MIN, Math.round(scale * 20) / 20));
   chrome.storage.sync.set({ mailScale: settings.mailScale });
   queueZoomControlsUpdate();
 }
 
 function changeMailScale(direction) {
-  setMailScale(settings.mailScale + (direction === 'in' ? 0.1 : -0.1));
+  setMailScale(settings.mailScale + (direction === 'in' ? 0.05 : -0.05));
 }
 
 // Back to 100%: the mail size, plus Chrome's page zoom in case that moved too.
