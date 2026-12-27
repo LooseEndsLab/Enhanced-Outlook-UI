@@ -16,7 +16,8 @@ The extension now restores the interaction the user actually wants: pinching in 
    - For a pinch event, it calls `stopImmediatePropagation()` but deliberately does **not** call `preventDefault()`.
    - This stops Outlook's JavaScript handler from receiving the gesture while allowing Chrome's default browser-page zoom to occur.
    - Native Chrome zoom affects the whole Outlook tab: subject, sender, message frame, message content, and surrounding Outlook UI. This is intentional and is the behavior the user approved.
-   - A physical Control + mouse-wheel over Outlook is treated the same as a trackpad pinch. This is an unavoidable consequence of Chrome's event model.
+   - Physical Control + scroll is blocked separately (`blockCtrlScroll`): it is recognised by a Control keydown or mouse event, or by sideways movement, which a pinch never has. It is cancelled with `preventDefault()`, then Chrome zoom is reset (via `src/background.js`). The popup also has a manual reset button.
+   - A visual-viewport pinch zoom cannot be reset from an extension; pinch back out or reload.
 
 2. **Normal horizontal scrolling**
    - Do not intercept ordinary non-pinch `wheel` events. When native page zoom makes Outlook wider than its viewport, two-finger horizontal scrolling must remain available to pan around the page.
@@ -26,14 +27,13 @@ The extension now restores the interaction the user actually wants: pinching in 
    - Outlook's Ribbon Archive button includes an invisible `.acui-hidden-content` description. Do not count it as a visible label; only direct visible label elements prevent injection. Target the Ribbon button's stable automation/`label` attributes first, with accessible-name fallbacks.
    - A lightweight mutation observer handles toolbar controls Outlook adds/replaces in its single-page app.
 
-4. **Email size controls**
-   - `−` and `+` controls appear in the top-right of an open email and scale its rendered content between 80% and 160% in 10% steps. The `=` and `-` keys invoke the same actions; numeric keypad `+`/`−` work too.
-   - The control targets Outlook's semantic `role="document"` content area, preserving the message header and Outlook chrome. The scale resets when Outlook replaces the email content element.
-   - Keyboard shortcuts apply only while an email is open, have no modifier keys, and are ignored in inputs, textareas, selects, and contenteditable elements so searching and composing keep their normal typing behavior.
-   - This feature is an explicit exception to the normal no-`zoom` rule: it is a user-requested manual content-size control, not an attempt to emulate trackpad pinch zoom.
+4. **Zoom controls**
+   - `−`, `+` and Reset appear top-right with an open email, or whenever the page is not at 100%. `=` and `-` do the same (numeric keypad too).
+   - They change Chrome's page zoom through `src/background.js`. An earlier CSS `zoom` on `[role="document"]` updated the percentage without visibly zooming in real Outlook, so do not bring it back.
+   - Shortcuts apply only while an email is open, without modifier keys, and never in inputs or editors.
 
 5. **Popup**
-   - The popup has a master persistent on/off switch plus independent saved toggles for native pinch zoom, the wider Archive button, and email size controls.
+   - The popup has a master persistent on/off switch plus independent saved toggles for native pinch zoom, the wider Archive button, and zoom controls.
    - State is stored in `chrome.storage.sync` as `{ enabled, nativePinch, archiveButton, emailSizeControls }`, all defaulting to `true`.
    - When disabled, the content script leaves Outlook's normal pinch behavior intact and removes the Archive styling. Individual feature toggles affect only their named behavior.
 
@@ -43,8 +43,8 @@ The extension now restores the interaction the user actually wants: pinching in 
 | --- | --- |
 | `manifest.json` | MV3 manifest, Outlook-only host matches, content stylesheet/script, popup registration. |
 | `src/assets/` | Extension artwork: cardinal-red `icon.svg` source plus PNG sizes Chrome loads in the toolbar and Extensions page. |
-| `src/content/content.js` | Native-pinch pass-through, Archive-label detection, and email size controls. |
-| `src/styles/outlook.css` | Small Outlook visual customizations: Archive command and email size controls. |
+| `src/content/content.js` | Native-pinch pass-through, Archive-label detection, and zoom controls. |
+| `src/styles/outlook.css` | Small Outlook visual customizations: Archive command and zoom controls. |
 | `src/popup/` | Popup HTML, CSS, and JavaScript for the enabled-state controls. |
 | `README.md` | User-facing installation, testing, feature-request, and constraint documentation. Update it with user-visible behavior changes. |
 | `AGENTS.md` | This implementation and maintenance guide for future agent sessions. |
@@ -68,7 +68,7 @@ For the current desired behavior, do not call `preventDefault()` in the `ctrlKey
 ### Preserve normal gestures
 
 - Never cancel ordinary non-pinch `wheel` events. This includes horizontal scrolling needed to pan a zoomed-in page.
-- Do not cancel `ctrlKey` pinch events with `preventDefault()`.
+- Do not cancel pinch events with `preventDefault()`. Only physical Control+scroll is cancelled.
 
 ### Outlook is a single-page app
 
@@ -100,7 +100,7 @@ Accessibility attributes such as `aria-label` and `role` are intentionally prefe
 - When zoomed in, horizontal trackpad scrolling can pan around the email normally.
 - The popup switch disables all extension interception after the Outlook tab is reloaded.
 - The Archive command is visibly wider and has exactly one label in English Outlook Web.
-- In an open email, the `−`/`+` controls and `=`/`-` keyboard shortcuts scale the email content and not Outlook's surrounding controls.
+- In an open email, the `−`/`+`/Reset controls and `=`/`-` shortcuts visibly zoom Outlook.
 - Other toolbar buttons remain unaffected.
 
 ## Known limitations

@@ -29,11 +29,7 @@ html[data-enhanced-outlook-archive-button="true"] .enhanced-outlook-archive-labe
   white-space: nowrap;
 }
 
-[data-enhanced-outlook-email-scaled="true"] {
-  zoom: var(--enhanced-outlook-email-scale);
-}
-
-.enhanced-outlook-email-size-controls {
+.enhanced-outlook-zoom-controls {
   align-items: center;
   background: #fff;
   border: 1px solid #d1d1d1;
@@ -48,7 +44,7 @@ html[data-enhanced-outlook-archive-button="true"] .enhanced-outlook-archive-labe
   z-index: 2147483647;
 }
 
-.enhanced-outlook-email-size-controls button {
+.enhanced-outlook-zoom-controls button {
   background: transparent;
   border: 0;
   border-radius: 50%;
@@ -61,16 +57,23 @@ html[data-enhanced-outlook-archive-button="true"] .enhanced-outlook-archive-labe
   width: 28px;
 }
 
-.enhanced-outlook-email-size-controls button:hover:not(:disabled) {
+.enhanced-outlook-zoom-controls button:hover:not(:disabled) {
   background: #f0f0f0;
 }
 
-.enhanced-outlook-email-size-controls button:disabled {
+.enhanced-outlook-zoom-controls button:disabled {
   color: #aaa;
   cursor: default;
 }
 
-.enhanced-outlook-email-size-controls span {
+.enhanced-outlook-zoom-controls button[data-zoom="reset"] {
+  border-radius: 14px;
+  font-size: 12px;
+  padding: 0 8px;
+  width: auto;
+}
+
+.enhanced-outlook-zoom-controls span {
   color: #555;
   font: 12px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   min-width: 34px;

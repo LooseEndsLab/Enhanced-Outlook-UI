@@ -5,19 +5,18 @@
 const DEFAULTS = {
   enabled: true,
   nativePinch: true,
+  blockCtrlScroll: true,
   archiveButton: true,
   emailSizeControls: true
 };
 let settings = { ...DEFAULTS };
 let archiveLabelUpdateQueued = false;
-let emailSizeControlsQueued = false;
-let emailScale = 1;
-let scaledEmailContent;
-let emailSizeControls;
+let zoomControlsQueued = false;
+let pageZoom = 1;
+let zoomControls;
 const ARCHIVE_LABEL_CLASS = 'enhanced-outlook-archive-label';
-const EMAIL_SCALE_MIN = 0.8;
-const EMAIL_SCALE_MAX = 1.6;
-const EMAIL_SCALE_STEP = 0.1;
+const ZOOM_MIN = 0.8;
+const ZOOM_MAX = 1.6;
 
 const ARCHIVE_CONTROL_SELECTOR = [
   '[data-automation-type="RibbonButton"][label="Archive"]',
@@ -73,7 +72,7 @@ const outlookDomObserver = new MutationObserver((mutations) => {
   }
 
   if (archiveMayHaveChanged) queueArchiveLabelUpdate();
-  if (emailContentMayHaveChanged) queueEmailSizeControlsUpdate();
+  if (emailContentMayHaveChanged) queueZoomControlsUpdate();
 });
 
 function startOutlookDomObserver() {
@@ -108,8 +107,57 @@ function isArchiveControlOrChild(target) {
   );
 }
 
+// A trackpad pinch and Control+scroll both arrive as ctrl+wheel. Only a real
+// Control key is seen by keydown and mouse events, and a pinch never moves
+// sideways, which is how the two are told apart.
+let controlHeld = false;
+let lastBlockedReset = 0;
+
+function watchControlKey(target) {
+  target.addEventListener('keydown', (event) => { if (event.key === 'Control') controlHeld = true; }, true);
+  target.addEventListener('keyup', (event) => { if (event.key === 'Control') controlHeld = false; }, true);
+  target.addEventListener('mousemove', (event) => { controlHeld = event.ctrlKey; }, { capture: true, passive: true });
+  target.addEventListener('blur', (event) => { if (event.target === target) controlHeld = false; }, true);
+}
+
+watchControlKey(window);
+// Email frames also need to know when Control was pressed in the main page.
+try { if (window.top !== window) watchControlKey(window.top); } catch { /* cross-origin parent */ }
+
+// The background worker owns Chrome's page zoom and replies with the result.
+function requestZoom(action) {
+  chrome.runtime.sendMessage({ type: 'zoom', action }, (response) => {
+    if (!chrome.runtime.lastError && response) showZoom(response.zoom);
+  });
+}
+
+function showZoom(zoom) {
+  pageZoom = zoom;
+  queueZoomControlsUpdate();
+}
+
+function resetView() {
+  requestZoom('reset');
+}
+
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message?.type === 'zoom-changed') showZoom(message.zoom);
+  if (message?.type !== 'reset-view') return;
+  resetView();
+  if (window.top === window) sendResponse({ ok: true });
+});
+
 document.addEventListener('wheel', (event) => {
   if (!settings.enabled) return;
+
+  if (settings.blockCtrlScroll && event.ctrlKey && !event.metaKey && (controlHeld || event.deltaX !== 0)) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    // One reset per burst of scrolling.
+    if (event.timeStamp - lastBlockedReset > 500 || !lastBlockedReset) resetView();
+    lastBlockedReset = event.timeStamp;
+    return;
+  }
 
   if (!settings.nativePinch || !event.ctrlKey || event.metaKey) return;
 
@@ -123,21 +171,22 @@ document.addEventListener('keydown', (event) => {
   if (
     !settings.enabled ||
     !settings.emailSizeControls ||
-    !scaledEmailContent ||
+    !findEmailContent() ||
     event.ctrlKey ||
     event.metaKey ||
     event.altKey ||
     isEditableTarget(event.target)
   ) return;
 
-  const direction = getEmailScaleDirection(event);
+  const direction = getZoomDirection(event);
   if (!direction) return;
 
   event.preventDefault();
-  changeEmailScale(direction);
+  requestZoom(direction);
 }, { capture: true });
 
 startOutlookDomObserver();
+if (window.top === window) requestZoom('get');
 
 function applyVisualSettings() {
   if (!document.documentElement) {
@@ -149,7 +198,7 @@ function applyVisualSettings() {
     settings.enabled && settings.archiveButton
   );
   queueArchiveLabelUpdate();
-  queueEmailSizeControlsUpdate();
+  queueZoomControlsUpdate();
 }
 
 function queueArchiveLabelUpdate() {
@@ -178,27 +227,16 @@ function queueArchiveLabelUpdate() {
   });
 }
 
-function queueEmailSizeControlsUpdate() {
-  if (emailSizeControlsQueued) return;
-  emailSizeControlsQueued = true;
+function queueZoomControlsUpdate() {
+  if (zoomControlsQueued || window.top !== window) return;
+  zoomControlsQueued = true;
   requestAnimationFrame(() => {
-    emailSizeControlsQueued = false;
-    const featureEnabled = settings.enabled && settings.emailSizeControls;
-    const emailContent = findEmailContent();
-
-    if (scaledEmailContent && scaledEmailContent !== emailContent) {
-      clearEmailScale(scaledEmailContent);
-      emailScale = 1;
-    }
-
-    scaledEmailContent = emailContent;
-    if (featureEnabled && emailContent) {
-      applyEmailScale(emailContent);
-      if (window.top === window) ensureEmailSizeControls();
-    } else {
-      clearEmailScale(emailContent);
-      removeEmailSizeControls();
-    }
+    zoomControlsQueued = false;
+    // Shown with an open email, and whenever zoomed so there is always a way back.
+    const show = settings.enabled && settings.emailSizeControls &&
+      (findEmailContent() || Math.abs(pageZoom - 1) > 0.001);
+    if (show) ensureZoomControls();
+    else removeZoomControls();
   });
 }
 
@@ -207,52 +245,43 @@ function findEmailContent() {
   return document.querySelector('[role="document"]');
 }
 
-function applyEmailScale(element) {
-  element.style.setProperty('--enhanced-outlook-email-scale', emailScale);
-  element.dataset.enhancedOutlookEmailScaled = 'true';
-  updateEmailSizeControls();
+function ensureZoomControls() {
+  if (!zoomControls) {
+    zoomControls = document.createElement('div');
+    zoomControls.className = 'enhanced-outlook-zoom-controls';
+    zoomControls.setAttribute('aria-label', 'Zoom controls');
+    zoomControls.innerHTML = [
+      '<button type="button" data-zoom="out" aria-label="Zoom out">−</button>',
+      '<span aria-live="polite"></span>',
+      '<button type="button" data-zoom="in" aria-label="Zoom in">+</button>',
+      '<button type="button" data-zoom="reset" title="Reset zoom to 100%">Reset</button>'
+    ].join('');
+    zoomControls.addEventListener('click', (event) => {
+      const action = event.target.closest('button')?.dataset.zoom;
+      if (action) requestZoom(action);
+    });
+    document.body.append(zoomControls);
+  }
+  updateZoomControls();
 }
 
-function clearEmailScale(element) {
-  if (!element) return;
-  element.style.removeProperty('--enhanced-outlook-email-scale');
-  delete element.dataset.enhancedOutlookEmailScaled;
+// Only touch the DOM when something differs, or the observer would loop.
+function updateZoomControls() {
+  const label = zoomControls.querySelector('span');
+  const text = `${Math.round(pageZoom * 100)}%`;
+  if (label.textContent !== text) label.textContent = text;
+  zoomControls.querySelector('[data-zoom="out"]').disabled = pageZoom <= ZOOM_MIN + 0.001;
+  zoomControls.querySelector('[data-zoom="in"]').disabled = pageZoom >= ZOOM_MAX - 0.001;
 }
 
-function ensureEmailSizeControls() {
-  if (emailSizeControls) return;
-  emailSizeControls = document.createElement('div');
-  emailSizeControls.className = 'enhanced-outlook-email-size-controls';
-  emailSizeControls.setAttribute('aria-label', 'Email size controls');
-  emailSizeControls.innerHTML = [
-    '<button type="button" data-email-scale="down" aria-label="Decrease email size">−</button>',
-    '<span aria-live="polite"></span>',
-    '<button type="button" data-email-scale="up" aria-label="Increase email size">+</button>'
-  ].join('');
-  emailSizeControls.addEventListener('click', (event) => {
-    const direction = event.target.closest('button')?.dataset.emailScale;
-    if (!direction) return;
-    changeEmailScale(direction);
-  });
-  document.body.append(emailSizeControls);
-  updateEmailSizeControls();
+function removeZoomControls() {
+  zoomControls?.remove();
+  zoomControls = undefined;
 }
 
-function updateEmailSizeControls() {
-  if (!emailSizeControls) return;
-  emailSizeControls.querySelector('[data-email-scale="down"]').disabled = emailScale <= EMAIL_SCALE_MIN;
-  emailSizeControls.querySelector('[data-email-scale="up"]').disabled = emailScale >= EMAIL_SCALE_MAX;
-  emailSizeControls.querySelector('span').textContent = `${Math.round(emailScale * 100)}%`;
-}
-
-function removeEmailSizeControls() {
-  emailSizeControls?.remove();
-  emailSizeControls = undefined;
-}
-
-function getEmailScaleDirection(event) {
-  if (event.key === '=' || event.code === 'NumpadAdd') return 'up';
-  if (event.key === '-' || event.code === 'NumpadSubtract') return 'down';
+function getZoomDirection(event) {
+  if (event.key === '=' || event.code === 'NumpadAdd') return 'in';
+  if (event.key === '-' || event.code === 'NumpadSubtract') return 'out';
   return undefined;
 }
 
@@ -260,12 +289,4 @@ function isEditableTarget(target) {
   return target instanceof Element && Boolean(target.closest(
     'input, textarea, select, [contenteditable="true"], [contenteditable="plaintext-only"]'
   ));
-}
-
-function changeEmailScale(direction) {
-  emailScale = Math.min(
-    EMAIL_SCALE_MAX,
-    Math.max(EMAIL_SCALE_MIN, +(emailScale + (direction === 'up' ? EMAIL_SCALE_STEP : -EMAIL_SCALE_STEP)).toFixed(1))
-  );
-  if (scaledEmailContent) applyEmailScale(scaledEmailContent);
 }

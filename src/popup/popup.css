@@ -50,3 +50,11 @@ body:has(#enabled:not(:checked)) #features,
 body:has(#enabled:not(:checked)) #hint {
   opacity: .5;
 }
+
+#reset-zoom {
+  cursor: pointer;
+  font: inherit;
+  margin-top: 10px;
+  padding: 6px 10px;
+  width: 100%;
+}
