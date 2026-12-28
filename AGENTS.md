@@ -16,7 +16,7 @@ The extension now restores the interaction the user actually wants: pinching in 
    - For a pinch event, it calls `stopImmediatePropagation()` but deliberately does **not** call `preventDefault()`.
    - This stops Outlook's JavaScript handler from receiving the gesture while allowing Chrome's default browser-page zoom to occur.
    - Native Chrome zoom affects the whole Outlook tab: subject, sender, message frame, message content, and surrounding Outlook UI. This is intentional and is the behavior the user approved.
-   - Physical Control + scroll is blocked separately (`blockCtrlScroll`): it is recognised by a Control keydown or mouse event, or by sideways movement, which a pinch never has. It is cancelled with `preventDefault()`, then Chrome zoom is reset (via `src/background.js`). The popup also has a manual reset button.
+   - Scroll with Command or Control held, in any combination with other modifiers, is blocked separately (`blockCtrlScroll`). Without Command, a physical Control is told apart from a pinch by a Control keydown or mouse event, Shift or Option, or sideways movement. It is cancelled with `preventDefault()`, then Chrome zoom is reset (via `src/background.js`). The popup also has a manual reset button.
    - A visual-viewport pinch zoom cannot be reset from an extension; pinch back out or reload.
 
 2. **Normal horizontal scrolling**
@@ -71,7 +71,7 @@ For the current desired behavior, do not call `preventDefault()` in the `ctrlKey
 ### Preserve normal gestures
 
 - Never cancel ordinary non-pinch `wheel` events. This includes horizontal scrolling needed to pan a zoomed-in page.
-- Do not cancel pinch events with `preventDefault()`. Only physical Control+scroll is cancelled.
+- Do not cancel pinch events with `preventDefault()`. Only Command or physical Control scroll is cancelled.
 
 ### Outlook is a single-page app
 

@@ -162,10 +162,15 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (window.top === window) sendResponse({ ok: true });
 });
 
-document.addEventListener('wheel', (event) => {
+// On window, so that it runs before any of Outlook's own wheel handlers.
+window.addEventListener('wheel', (event) => {
   if (!settings.enabled) return;
 
-  if (settings.blockCtrlScroll && event.ctrlKey && !event.metaKey && (controlHeld || event.deltaX !== 0)) {
+  // Scrolling with Command or Control held is blocked, whatever else is held
+  // with it. A pinch is ctrl+wheel with no real key down and no sideways move.
+  const modifiedScroll = event.metaKey || (event.ctrlKey &&
+    (controlHeld || event.shiftKey || event.altKey || event.deltaX !== 0));
+  if (settings.blockCtrlScroll && modifiedScroll) {
     event.preventDefault();
     event.stopImmediatePropagation();
     // One reset per burst of scrolling.
