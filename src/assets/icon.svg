@@ -1,8 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
-  <circle cx="64" cy="64" r="60" fill="#E4E4E4" stroke="#707070" stroke-width="6"/>
-  <rect x="19" y="26" width="90" height="76" rx="10" fill="#282828"/>
-  <path d="M20 44h88" stroke="#E4E4E4" stroke-width="6"/>
-  <path d="M34 62h60M34 83h60" stroke="#A6A6A6" stroke-width="5" stroke-linecap="round"/>
-  <rect x="43" y="54" width="13" height="16" rx="3" fill="#FFF"/>
-  <rect x="71" y="75" width="13" height="16" rx="3" fill="#FFF"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128"><defs><mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="128" height="128"><rect width="128" height="128" fill="#fff"/><path d="M98 2c3 19 9 25 28 28-19 3-25 9-28 28-3-19-9-25-28-28 19-3 25-9 28-28z" fill="#000" stroke="#000" stroke-width="15" stroke-linejoin="round"/></mask></defs><g mask="url(#m)"><rect x="4" y="36" width="104" height="80" rx="15" fill="#2b2b2b"/><path d="M22 62l34 26 34-26" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/></g><path d="M98 2c3 19 9 25 28 28-19 3-25 9-28 28-3-19-9-25-28-28 19-3 25-9 28-28z" fill="#2b2b2b"/></svg>

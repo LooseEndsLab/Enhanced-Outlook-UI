@@ -188,3 +188,12 @@ html[data-enhanced-outlook-archive-button="true"] .enhanced-outlook-archive-labe
   pointer-events: none;
   border: 0;
 }
+
+/* The preloaded calendar itself stays transparent. Only the event opened from it shows. */
+.enhanced-outlook-calendar-prefetch.enhanced-outlook-calendar-open {
+  left: 0;
+  visibility: visible;
+  pointer-events: auto;
+  z-index: 1000001;
+  background: transparent;
+}

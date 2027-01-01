@@ -3,19 +3,20 @@ const setCalendarWrapEnabled = (() => {
   const eventSelector = '.templateColumnContent [role="button"][aria-label]';
   const scrollerSelector = '.inDayScrollContainer[data-is-scrollable="true"]';
   const monthFormatter = new Intl.DateTimeFormat('en', { month: 'long', timeZone: 'UTC' });
+  const surfaceSelector = '.ms-Callout, [role="dialog"], [role="alertdialog"]';
   const extensionClass = 'enhanced-outlook-next-day';
   const dateFormatter = new Intl.DateTimeFormat(document.documentElement?.lang || undefined, {
     weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC'
   });
   let enabled = false;
   let endHour = 3;
-  let pendingEvent;
+  let openedEvent;
   let frameRequest = 0;
   let mounted;
   let preview;
 
   const observer = new MutationObserver((changes) => {
-    if (pendingEvent || !mounted || !mounted.grid.isConnected || changes.some(({ target }) => {
+    if (!mounted || !mounted.grid.isConnected || changes.some(({ target }) => {
       const element = target.nodeType === Node.ELEMENT_NODE ? target : target.parentElement;
       return element && !element.closest('.' + extensionClass) &&
         (mounted.grid.contains(element) || mounted.axis.contains(element) ||
@@ -186,69 +187,121 @@ const setCalendarWrapEnabled = (() => {
       .filter((event) => event.getAttribute('aria-label') === label)[index];
   }
 
-  function activateEvent(event) {
-    // Outlook positions its native event card against this element.
-    event.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
-    event.focus({ preventScroll: true });
-    event.click();
+  // Opening an event changes the path to /calendar/item while its grid stays on screen.
+  function isTimedView() {
+    return timedViewPath.test(location.pathname) ||
+      (location.pathname.startsWith('/calendar/') && Boolean(mounted?.grid.isConnected));
   }
 
-  function cancelPendingEvent() {
-    if (!pendingEvent) return;
-    clearTimeout(pendingEvent.timeout);
-    pendingEvent = null;
+  function showNotice() {
+    const note = mounted?.note;
+    if (!note) return;
+    note.textContent = 'Outlook couldn’t open this event. Try opening it on its date.';
+    setTimeout(() => { note.textContent = ''; }, 4500);
   }
 
-  function openEvent(date, label, index) {
-    cancelPendingEvent();
-    const view = getGrid(document);
-    if (!view) return;
-    const column = view.columns[view.dates.indexOf(date)];
-    const nativeEvent = column && findEvent(column, label, index);
-    if (nativeEvent) {
-      activateEvent(nativeEvent);
-      return;
+  function closeEvent() {
+    if (!openedEvent) return;
+    const { doc, frame, event, box, card, observer, timers, onWheel } = openedEvent;
+    openedEvent = null;
+    observer.disconnect();
+    timers.forEach(clearTimeout);
+    doc.removeEventListener('wheel', onWheel);
+    // Outlook returns focus to its own event. Move it to the card before that event
+    // goes back to its real position, so that focus can't scroll the calendar.
+    if (doc.activeElement === event && card.isConnected) card.focus({ preventScroll: true });
+    for (const property of ['translate', 'max-height', 'opacity', 'pointer-events']) {
+      box.style.removeProperty(property);
     }
-
-    const request = { date, label, index, step: '' };
-    pendingEvent = request;
-    request.timeout = setTimeout(() => {
-      cancelPendingEvent();
-      const note = mounted?.note;
-      if (note) {
-        note.textContent = 'Outlook couldn’t open this event. Try opening it on its date.';
-        setTimeout(() => { note.textContent = ''; }, 4500);
-      }
-    }, 5000);
+    if (frame) {
+      frame.classList.remove('enhanced-outlook-calendar-open');
+      frame.style.removeProperty('pointer-events');
+      frame.setAttribute('aria-hidden', 'true');
+    }
     queue();
   }
 
-  function openPendingEvent(view) {
-    if (!pendingEvent) return;
-    const { date, label, index } = pendingEvent;
-    const column = view.columns[view.dates.indexOf(date)];
-    if (column) {
-      const event = findEvent(column, label, index);
-      if (event) {
-        cancelPendingEvent();
-        activateEvent(event);
-      }
+  function openEvent(date, label, index, card) {
+    closeEvent();
+    const view = getGrid(document);
+    if (!view || !mounted) return;
+    let source = view;
+    let frame = null;
+    if (!view.dates.includes(date) && preview?.date === date && !preview.failed) {
+      frame = preview.frame;
+      source = frame.contentDocument && getGrid(frame.contentDocument);
+    }
+    const column = source?.columns[source.dates.indexOf(date)];
+    const event = column && findEvent(column, label, index);
+    if (!event) {
+      showNotice();
       return;
     }
 
-    const mode = timedViewPath.exec(location.pathname)?.[1].toLowerCase();
-    const key = mode + ':' + view.dates[0];
-    if (pendingEvent.step === key) return;
-    // In Work Week, the next date may be a weekend hidden in the current view.
-    const button = mode === 'workweek'
-      ? document.querySelector('button[aria-label="Day"][label="Day"]')
-      : document.querySelector('button[aria-label^="Go to ' +
-          (date > view.dates[0] ? 'next' : 'previous') + ' ' + mode + '"]');
-    if (button) {
-      pendingEvent.step = key;
-      button.click();
-      return true;
+    // Outlook positions its event card against the original event. Place that event,
+    // unseen, over the part of the clicked card that is on screen. The preloaded
+    // calendar has the same viewport, so its coordinates match.
+    const doc = event.ownerDocument;
+    const box = event.parentElement;
+    const cardBox = card.getBoundingClientRect();
+    const eventBox = event.getBoundingClientRect();
+    const scrollerBox = view.scroller.getBoundingClientRect();
+    const top = Math.max(cardBox.top, scrollerBox.top);
+    const bottom = Math.min(cardBox.bottom, scrollerBox.bottom, mounted.body.getBoundingClientRect().bottom);
+    box.style.translate = (cardBox.left - eventBox.left) + 'px ' + (top - eventBox.top) + 'px';
+    box.style.maxHeight = Math.max(bottom - top, 1) + 'px';
+    box.style.opacity = '0';
+    box.style.pointerEvents = 'none';
+
+    if (frame) {
+      // Show only what Outlook opens above the preloaded calendar, not the calendar.
+      const app = doc.getElementById('app');
+      if (app) Object.assign(app.style, { opacity: '0', pointerEvents: 'none' });
+      frame.classList.add('enhanced-outlook-calendar-open');
+      frame.removeAttribute('aria-hidden');
     }
+
+    const request = {
+      doc, frame, event, box, card, timers: [], dates: view.dates.join(),
+      observer: new MutationObserver(check),
+      onWheel(wheel) {
+        const callout = doc.querySelector('.ms-Callout');
+        if (!frame || wheel.ctrlKey || wheel.metaKey || !callout || callout.contains(wheel.target) ||
+            !timedViewPath.test(doc.location.pathname)) return;
+        view.scroller.scrollBy({ left: wheel.deltaX, top: wheel.deltaY, behavior: 'instant' });
+        // Outlook only closes its card for a key pressed on a control inside it.
+        const control = callout.contains(doc.activeElement) ? doc.activeElement : callout.querySelector('button');
+        (control || callout).dispatchEvent(new KeyboardEvent('keydown', {
+          key: 'Escape', code: 'Escape', keyCode: 27, which: 27, bubbles: true, cancelable: true
+        }));
+      }
+    };
+    openedEvent = request;
+    let shown = false;
+    let closing;
+    function check() {
+      if (openedEvent !== request) return;
+      const open = doc.querySelector(surfaceSelector) || !timedViewPath.test(doc.location.pathname);
+      if (open) {
+        shown = true;
+        clearTimeout(closing);
+        closing = null;
+      } else if (shown && !closing) {
+        // The card closes just before the full event form replaces it.
+        closing = setTimeout(closeEvent, 250);
+        request.timers.push(closing);
+      }
+      if (frame) frame.style.pointerEvents = shown && !open ? 'none' : '';
+    }
+    request.observer.observe(doc.body, { childList: true, subtree: true });
+    request.timers.push(setTimeout(() => {
+      if (shown) return;
+      closeEvent();
+      showNotice();
+    }, 5000));
+    doc.addEventListener('wheel', request.onWheel, { passive: true });
+    event.focus({ preventScroll: true });
+    event.click();
   }
 
   function readEvents(column) {
@@ -314,7 +367,7 @@ const setCalendarWrapEnabled = (() => {
         card.textContent = event.title;
         card.title = event.label;
         card.setAttribute('aria-label', event.label);
-        card.addEventListener('click', () => openEvent(day.date, event.label, event.index));
+        card.addEventListener('click', () => openEvent(day.date, event.label, event.index, card));
         Object.assign(card.style, {
           top: event.top, height: event.height, left: event.left, width: event.width,
           backgroundColor: event.background, color: event.color, borderInlineStartColor: event.accent
@@ -356,13 +409,17 @@ const setCalendarWrapEnabled = (() => {
   }
 
   function update() {
-    const view = timedViewPath.test(location.pathname) && getGrid(document);
+    const view = isTimedView() && getGrid(document);
+    if (openedEvent) {
+      // The opened event is out of position, so don't read it until it closes.
+      if (view && view.dates.join() === openedEvent.dates) return;
+      closeEvent();
+    }
     if (!view) {
       unmount();
       stopPreview();
       return;
     }
-    if (openPendingEvent(view)) return;
     const dates = view.dates.map(nextDate);
     const missing = dates.find((date) => !view.dates.includes(date));
     if (!missing) stopPreview();
@@ -379,8 +436,8 @@ const setCalendarWrapEnabled = (() => {
 
   function updateRoute() {
     observer.disconnect();
-    if (!enabled || !timedViewPath.test(location.pathname)) {
-      cancelPendingEvent();
+    if (!enabled || !isTimedView()) {
+      closeEvent();
       unmount();
       stopPreview();
       return;

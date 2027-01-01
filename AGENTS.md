@@ -37,7 +37,7 @@ The extension now restores the interaction the user actually wants: pinching in 
 
 5. **Calendar midnight scrolling**
    - The opt-in `calendarWrap` checkbox extends the native timed scroller in Day, Week, and Work Week. The original grid retains its fixed height and percent-based layout.
-   - Next-day columns match Outlook’s `data-column-date` values and reuse Outlook’s own timed event cards for activation. The cutoff is saved as `calendarWrapEndHour`, defaulting to 3. An offscreen same-origin Outlook calendar loads the adjacent date outside the visible range. Clicking a continuation card scrolls to the corresponding native event, navigating to its date first if necessary. The original Outlook event card handles subsequent actions.
+   - Next-day columns match Outlook’s `data-column-date` values and reuse Outlook’s own timed event cards for activation. The cutoff is saved as `calendarWrapEndHour`, defaulting to 3. An offscreen same-origin Outlook calendar loads the adjacent date outside the visible range. Clicking a continuation card must never scroll or navigate the visible calendar. It places the native event, unseen, over the clicked card and activates it, so Outlook opens its own event card there. For a date outside the visible range, the event opens inside the preloaded calendar, which is shown transparently over the page until everything it opened has closed.
    - Keep ordinary wheel events on Chrome’s native scroll path. Calendar rendering responds to date, event, and geometry changes.
 
 6. **Popup**
@@ -50,7 +50,7 @@ The extension now restores the interaction the user actually wants: pinching in 
 | Path | Responsibility |
 | --- | --- |
 | `manifest.json` | MV3 manifest, Outlook-only host matches, content stylesheet/script, popup registration. |
-| `src/assets/` | Extension artwork: grayscale window and adjustment sliders `icon.svg` source plus PNG sizes Chrome loads in the toolbar and Extensions page. |
+| `src/assets/` | Extension artwork: grayscale envelope and sparkle `icon.svg` source plus PNG sizes Chrome loads in the toolbar and Extensions page. |
 | `src/content/content.js` | Native-pinch pass-through, Archive-label detection, and mail size controls. |
 | `src/content/calendar-wrap.js` | Timed-calendar continuation and adjacent-date preview. |
 | `src/styles/outlook.css` | Small Outlook visual customizations: Archive command and mail size controls. |
@@ -97,7 +97,7 @@ Accessibility attributes such as `aria-label` and `role` are intentionally prefe
    node -e "JSON.parse(require('fs').readFileSync('manifest.json', 'utf8')); console.log('Manifest valid')"
    ```
 
-   The icon source is `src/assets/icon.svg`. When editing it, regenerate the four PNG files with macOS `sips` before reloading the extension.
+   The icon source is `src/assets/icon.svg`. When editing it, regenerate the four PNG files (transparent background) before reloading the extension.
 
 3. In Chrome, open `chrome://extensions`, enable Developer mode, and click the reload icon for this unpacked extension.
 4. Reload the Outlook tab after any `src/content/content.js` or `src/styles/outlook.css` change. Existing content scripts/styles may otherwise remain from the prior version.
@@ -111,7 +111,7 @@ Accessibility attributes such as `aria-label` and `role` are intentionally prefe
 - The popup switch disables all extension interception after the Outlook tab is reloaded.
 - The Archive command is visibly wider and has exactly one label in English Outlook Web.
 - In an open email, the `−`/`+`/Reset controls and `=`/`-` shortcuts resize the mail and leave Outlook's navigation and toolbars alone.
-- With **Scroll past midnight in Calendar** enabled, check that the time axis and next-day events stay aligned while scrolling through 11 PM, midnight, and 1 AM. Check the final column across a week boundary, then switch the setting off and confirm the calendar ends at midnight. Check the default 3 AM cutoff, a custom cutoff, and opening cards both within the visible dates and across a week boundary.
+- With **Scroll past midnight in Calendar** enabled, check that the time axis and next-day events stay aligned while scrolling through 11 PM, midnight, and 1 AM. Check the final column across a week boundary, then switch the setting off and confirm the calendar ends at midnight. Check the default 3 AM cutoff, a custom cutoff, and opening cards both within the visible dates and across a week boundary. The calendar must not move when a card opens or closes, including after **View event**.
 - Other toolbar buttons remain unaffected.
 
 ## Known limitations
