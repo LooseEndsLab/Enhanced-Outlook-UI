@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Enhanced Outlook UI",
-  "version": "0.4.1",
-  "description": "Restores native page pinch zoom and improves reading controls in Outlook on the web.",
+  "version": "0.4.2",
+  "description": "Customize Outlook on the web with pinch zoom, adjustable mail size, a wider Archive button, and calendar scrolling past midnight.",
   "icons": {
     "16": "src/assets/icon-16.png",
     "32": "src/assets/icon-32.png",

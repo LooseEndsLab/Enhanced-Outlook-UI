@@ -50,7 +50,7 @@ The extension now restores the interaction the user actually wants: pinching in 
 | Path | Responsibility |
 | --- | --- |
 | `manifest.json` | MV3 manifest, Outlook-only host matches, content stylesheet/script, popup registration. |
-| `src/assets/` | Extension artwork: grayscale circular envelope `icon.svg` source plus PNG sizes Chrome loads in the toolbar and Extensions page. |
+| `src/assets/` | Extension artwork: grayscale window and adjustment sliders `icon.svg` source plus PNG sizes Chrome loads in the toolbar and Extensions page. |
 | `src/content/content.js` | Native-pinch pass-through, Archive-label detection, and mail size controls. |
 | `src/content/calendar-wrap.js` | Timed-calendar continuation and adjacent-date preview. |
 | `src/styles/outlook.css` | Small Outlook visual customizations: Archive command and mail size controls. |

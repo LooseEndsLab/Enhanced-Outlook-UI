@@ -15,7 +15,7 @@ Made since Stanford uses Microsoft/Outlook for all student emails.
 
 The extension runs only on `outlook.office.com` and `outlook.cloud.microsoft`. It requests only extension storage for saving the on/off setting; it does not send email data anywhere.
 
-The toolbar icon is a dark envelope in a light gray circle.
+The toolbar icon is a window with two adjustment sliders in a light gray circle.
 
 ## Install locally in Chrome
 
