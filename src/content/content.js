@@ -8,6 +8,7 @@ const DEFAULTS = {
   blockCtrlScroll: true,
   archiveButton: true,
   emailSizeControls: true,
+  calendarWrap: false,
   mailScale: 1
 };
 let settings = { ...DEFAULTS };
@@ -222,6 +223,7 @@ function applyVisualSettings() {
   );
   queueArchiveLabelUpdate();
   queueZoomControlsUpdate();
+  setCalendarWrapEnabled(settings.enabled && settings.calendarWrap);
 }
 
 function queueArchiveLabelUpdate() {

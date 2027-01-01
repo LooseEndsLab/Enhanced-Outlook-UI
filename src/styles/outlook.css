@@ -83,3 +83,70 @@ html[data-enhanced-outlook-archive-button="true"] .enhanced-outlook-archive-labe
   min-width: 34px;
   text-align: center;
 }
+
+/* Extend the two native scroll surfaces without changing the height Outlook
+   uses to position the original grid, events, selection or current-time line. */
+.enhanced-outlook-next-day {
+  position: absolute;
+  inset-inline: 0;
+  top: calc(100% + 23px);
+  height: 100%;
+  border-top: 1px solid var(--colorNeutralStroke2, currentColor);
+  box-sizing: border-box;
+}
+
+.enhanced-outlook-next-day-grid {
+  display: flex;
+  isolation: isolate;
+  z-index: 1;
+}
+
+.enhanced-outlook-next-day-column {
+  position: relative;
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  min-width: 0;
+  border-inline-end: 1px solid var(--colorNeutralStroke2, #ddd);
+}
+
+.enhanced-outlook-next-day-date {
+  position: absolute;
+  inset-inline: 0;
+  bottom: calc(100% + 1px);
+  height: 22px;
+  line-height: 22px;
+  padding-inline: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--colorNeutralBackground3, Canvas);
+}
+
+.enhanced-outlook-next-day-event {
+  position: absolute;
+  box-sizing: border-box;
+  overflow: hidden;
+  border-inline-start: 4px solid;
+  border-radius: 4px;
+  padding: 3px 6px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.enhanced-outlook-next-day-status {
+  margin: 5px 8px;
+  font-size: 12px;
+}
+
+.enhanced-outlook-calendar-prefetch {
+  position: fixed;
+  top: 0;
+  left: -200vw;
+  width: 100vw;
+  height: 100vh;
+  visibility: hidden;
+  pointer-events: none;
+  border: 0;
+}

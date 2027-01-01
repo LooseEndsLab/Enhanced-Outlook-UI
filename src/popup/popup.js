@@ -3,7 +3,8 @@ const defaults = {
   nativePinch: true,
   blockCtrlScroll: true,
   archiveButton: true,
-  emailSizeControls: true
+  emailSizeControls: true,
+  calendarWrap: false
 };
 const enabled = document.querySelector('#enabled');
 const features = document.querySelector('#features');
@@ -11,6 +12,7 @@ const nativePinch = document.querySelector('#native-pinch');
 const archiveButton = document.querySelector('#archive-button');
 const emailSizeControls = document.querySelector('#email-size-controls');
 
+const calendarWrap = document.querySelector('#calendar-wrap');
 const blockCtrlScroll = document.querySelector('#block-ctrl-scroll');
 const resetZoom = document.querySelector('#reset-zoom');
 const hint = document.querySelector('#hint');
@@ -25,6 +27,7 @@ chrome.storage.sync.get(defaults, (settings) => {
   blockCtrlScroll.checked = settings.blockCtrlScroll;
   archiveButton.checked = settings.archiveButton;
   emailSizeControls.checked = settings.emailSizeControls;
+  calendarWrap.checked = settings.calendarWrap;
   setFeatureAvailability(settings.enabled);
 });
 
@@ -47,6 +50,10 @@ emailSizeControls.addEventListener('change', () => {
 
 blockCtrlScroll.addEventListener('change', () => {
   chrome.storage.sync.set({ blockCtrlScroll: blockCtrlScroll.checked });
+});
+
+calendarWrap.addEventListener('change', () => {
+  chrome.storage.sync.set({ calendarWrap: calendarWrap.checked });
 });
 
 // Works even with the extension switched off. Only Outlook tabs answer.

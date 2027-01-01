@@ -35,9 +35,14 @@ The extension now restores the interaction the user actually wants: pinching in 
    - The size is saved as `mailScale`. Reset also returns Chrome's page zoom to default through `src/background.js`.
    - Shortcuts apply only while an email is open, without modifier keys, and never in inputs or editors.
 
-5. **Popup**
-   - The popup has a master persistent on/off switch plus independent saved toggles for native pinch zoom, the wider Archive button, and mail size controls.
-   - State is stored in `chrome.storage.sync` as `{ enabled, nativePinch, archiveButton, emailSizeControls }`, all defaulting to `true`.
+5. **Calendar midnight scrolling**
+   - The opt-in `calendarWrap` checkbox extends the native timed scroller in Day, Week, and Work Week. The original grid retains its fixed height and percent-based layout.
+   - Next-day columns match Outlook’s `data-column-date` values and use a read-only preview of Outlook’s timed cards. An offscreen same-origin Outlook calendar loads the adjacent date outside the visible range. Use Outlook’s original controls for event editing.
+   - Keep ordinary wheel events on Chrome’s native scroll path. Calendar rendering responds to date, event, and geometry changes.
+
+6. **Popup**
+   - The popup has a master persistent on/off switch plus independent saved toggles for native pinch zoom, Command/Control scroll blocking, the wider Archive button, mail size controls, and calendar midnight scrolling.
+   - State is stored in `chrome.storage.sync` as `{ enabled, nativePinch, blockCtrlScroll, archiveButton, emailSizeControls, calendarWrap }`. Calendar midnight scrolling defaults to `false`.
    - When disabled, the content script leaves Outlook's normal pinch behavior intact and removes the Archive styling. Individual feature toggles affect only their named behavior.
 
 ## Project layout
@@ -47,6 +52,7 @@ The extension now restores the interaction the user actually wants: pinching in 
 | `manifest.json` | MV3 manifest, Outlook-only host matches, content stylesheet/script, popup registration. |
 | `src/assets/` | Extension artwork: olive-and-orange envelope `icon.svg` source plus PNG sizes Chrome loads in the toolbar and Extensions page. |
 | `src/content/content.js` | Native-pinch pass-through, Archive-label detection, and mail size controls. |
+| `src/content/calendar-wrap.js` | Timed-calendar continuation and adjacent-date preview. |
 | `src/styles/outlook.css` | Small Outlook visual customizations: Archive command and mail size controls. |
 | `src/popup/` | Popup HTML, CSS, and JavaScript for the enabled-state controls. |
 | `README.md` | User-facing installation, testing, feature-request, and constraint documentation. Update it with user-visible behavior changes. |
@@ -85,6 +91,7 @@ Accessibility attributes such as `aria-label` and `role` are intentionally prefe
 2. Validate without mutation:
 
    ```sh
+   node --check src/content/calendar-wrap.js
    node --check src/content/content.js
    node --check src/popup/popup.js
    node -e "JSON.parse(require('fs').readFileSync('manifest.json', 'utf8')); console.log('Manifest valid')"
@@ -104,6 +111,7 @@ Accessibility attributes such as `aria-label` and `role` are intentionally prefe
 - The popup switch disables all extension interception after the Outlook tab is reloaded.
 - The Archive command is visibly wider and has exactly one label in English Outlook Web.
 - In an open email, the `−`/`+`/Reset controls and `=`/`-` shortcuts resize the mail and leave Outlook's navigation and toolbars alone.
+- With **Scroll past midnight in Calendar** enabled, check that the time axis and next-day events stay aligned while scrolling through 11 PM, midnight, and 1 AM. Check the final column across a week boundary, then switch the setting off and confirm the calendar ends at midnight.
 - Other toolbar buttons remain unaffected.
 
 ## Known limitations

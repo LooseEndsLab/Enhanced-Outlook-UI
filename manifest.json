@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Enhanced Outlook UI",
-  "version": "0.3.4",
+  "version": "0.4.0",
   "description": "Restores native page pinch zoom and improves reading controls in Outlook on the web.",
   "icons": {
     "16": "src/assets/icon-16.png",
@@ -34,7 +34,7 @@
         "https://outlook.cloud.microsoft/*"
       ],
       "css": ["src/styles/outlook.css"],
-      "js": ["src/content/content.js"],
+      "js": ["src/content/calendar-wrap.js", "src/content/content.js"],
       "run_at": "document_start",
       "all_frames": true,
       "match_about_blank": true
