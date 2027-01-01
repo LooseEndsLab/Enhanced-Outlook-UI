@@ -4,7 +4,8 @@ const defaults = {
   blockCtrlScroll: true,
   archiveButton: true,
   emailSizeControls: true,
-  calendarWrap: false
+  calendarWrap: false,
+  calendarWrapEndHour: 3
 };
 const enabled = document.querySelector('#enabled');
 const features = document.querySelector('#features');
@@ -13,6 +14,12 @@ const archiveButton = document.querySelector('#archive-button');
 const emailSizeControls = document.querySelector('#email-size-controls');
 
 const calendarWrap = document.querySelector('#calendar-wrap');
+const calendarWrapEndHour = document.querySelector('#calendar-wrap-end-hour');
+const hourFormatter = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' });
+for (let hour = 1; hour <= 24; hour++) {
+  const label = hour === 24 ? 'End of next day' : hourFormatter.format(Date.UTC(2026, 0, 1, hour));
+  calendarWrapEndHour.add(new Option(label, hour));
+}
 const blockCtrlScroll = document.querySelector('#block-ctrl-scroll');
 const resetZoom = document.querySelector('#reset-zoom');
 const hint = document.querySelector('#hint');
@@ -28,6 +35,8 @@ chrome.storage.sync.get(defaults, (settings) => {
   archiveButton.checked = settings.archiveButton;
   emailSizeControls.checked = settings.emailSizeControls;
   calendarWrap.checked = settings.calendarWrap;
+  calendarWrapEndHour.value = settings.calendarWrapEndHour;
+  calendarWrapEndHour.disabled = !settings.calendarWrap;
   setFeatureAvailability(settings.enabled);
 });
 
@@ -54,6 +63,11 @@ blockCtrlScroll.addEventListener('change', () => {
 
 calendarWrap.addEventListener('change', () => {
   chrome.storage.sync.set({ calendarWrap: calendarWrap.checked });
+  calendarWrapEndHour.disabled = !calendarWrap.checked;
+});
+
+calendarWrapEndHour.addEventListener('change', () => {
+  chrome.storage.sync.set({ calendarWrapEndHour: Number(calendarWrapEndHour.value) });
 });
 
 // Works even with the extension switched off. Only Outlook tabs answer.

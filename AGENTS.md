@@ -37,7 +37,7 @@ The extension now restores the interaction the user actually wants: pinching in 
 
 5. **Calendar midnight scrolling**
    - The opt-in `calendarWrap` checkbox extends the native timed scroller in Day, Week, and Work Week. The original grid retains its fixed height and percent-based layout.
-   - Next-day columns match Outlook’s `data-column-date` values and use a read-only preview of Outlook’s timed cards. An offscreen same-origin Outlook calendar loads the adjacent date outside the visible range. Use Outlook’s original controls for event editing.
+   - Next-day columns match Outlook’s `data-column-date` values and reuse Outlook’s own timed event cards for activation. The cutoff is saved as `calendarWrapEndHour`, defaulting to 3. An offscreen same-origin Outlook calendar loads the adjacent date outside the visible range. Clicking a continuation card scrolls to the corresponding native event, navigating to its date first if necessary. The original Outlook event card handles subsequent actions.
    - Keep ordinary wheel events on Chrome’s native scroll path. Calendar rendering responds to date, event, and geometry changes.
 
 6. **Popup**
@@ -50,7 +50,7 @@ The extension now restores the interaction the user actually wants: pinching in 
 | Path | Responsibility |
 | --- | --- |
 | `manifest.json` | MV3 manifest, Outlook-only host matches, content stylesheet/script, popup registration. |
-| `src/assets/` | Extension artwork: olive-and-orange envelope `icon.svg` source plus PNG sizes Chrome loads in the toolbar and Extensions page. |
+| `src/assets/` | Extension artwork: grayscale circular envelope `icon.svg` source plus PNG sizes Chrome loads in the toolbar and Extensions page. |
 | `src/content/content.js` | Native-pinch pass-through, Archive-label detection, and mail size controls. |
 | `src/content/calendar-wrap.js` | Timed-calendar continuation and adjacent-date preview. |
 | `src/styles/outlook.css` | Small Outlook visual customizations: Archive command and mail size controls. |
@@ -111,7 +111,7 @@ Accessibility attributes such as `aria-label` and `role` are intentionally prefe
 - The popup switch disables all extension interception after the Outlook tab is reloaded.
 - The Archive command is visibly wider and has exactly one label in English Outlook Web.
 - In an open email, the `−`/`+`/Reset controls and `=`/`-` shortcuts resize the mail and leave Outlook's navigation and toolbars alone.
-- With **Scroll past midnight in Calendar** enabled, check that the time axis and next-day events stay aligned while scrolling through 11 PM, midnight, and 1 AM. Check the final column across a week boundary, then switch the setting off and confirm the calendar ends at midnight.
+- With **Scroll past midnight in Calendar** enabled, check that the time axis and next-day events stay aligned while scrolling through 11 PM, midnight, and 1 AM. Check the final column across a week boundary, then switch the setting off and confirm the calendar ends at midnight. Check the default 3 AM cutoff, a custom cutoff, and opening cards both within the visible dates and across a week boundary.
 - Other toolbar buttons remain unaffected.
 
 ## Known limitations

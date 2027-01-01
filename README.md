@@ -11,11 +11,11 @@ Made since Stanford uses Microsoft/Outlook for all student emails.
 5. Blocks scrolling (mouse wheel or trackpad) with Command or Control held, alone or with any other keys, from resizing Outlook, and resets to 100% if you try. Pinch zoom still works.
 6. Adds a **Reset zoom to 100%** button in the popup.
 7. Adds saved popup toggles for every feature and the extension as a whole.
-8. Adds **Scroll past midnight in Calendar**. Turn it on in the extension popup to see the following date’s timed events beneath each column in Day, Week, and Work Week. The continuation is a read-only preview. Use Outlook’s regular date navigation to create or edit events. The preview uses the current Outlook session to load dates outside the visible range. If Outlook can’t load a date in the background, that column says events are unavailable.
+8. Adds **Scroll past midnight in Calendar**. Turn it on in the extension popup to see the following date’s timed events beneath each column in Day, Week, and Work Week. The grid extends to 3:00 AM by default. Set a different hour with **Extend calendar until**. Click a card to open its original Outlook event. If the event is outside the visible date range, Outlook moves to its date first. The preview uses the current Outlook session to load dates outside the visible range. If Outlook can’t load a date in the background, that column says events are unavailable.
 
 The extension runs only on `outlook.office.com` and `outlook.cloud.microsoft`. It requests only extension storage for saving the on/off setting; it does not send email data anywhere.
 
-The toolbar icon is an orange envelope on olive green.
+The toolbar icon is a dark envelope in a light gray circle.
 
 ## Install locally in Chrome
 

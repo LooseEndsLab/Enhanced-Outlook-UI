@@ -89,14 +89,26 @@ html[data-enhanced-outlook-archive-button="true"] .enhanced-outlook-archive-labe
 .enhanced-outlook-next-day {
   position: absolute;
   inset-inline: 0;
-  top: calc(100% + 23px);
-  height: 100%;
-  border-top: 1px solid var(--colorNeutralStroke2, currentColor);
-  box-sizing: border-box;
+}
+
+.enhanced-outlook-next-day-grid,
+.enhanced-outlook-next-day-times {
+  top: 100%;
+  height: calc(var(--enhanced-outlook-wrap-height) + 23px);
+  overflow: clip;
+}
+
+.enhanced-outlook-next-day-content {
+  top: 23px;
+  height: calc((100% - 23px) * var(--enhanced-outlook-wrap-scale));
+  box-shadow: inset 0 1px var(--colorNeutralStroke2, #ddd);
+}
+
+.enhanced-outlook-next-day-grid > .enhanced-outlook-next-day-content {
+  display: flex;
 }
 
 .enhanced-outlook-next-day-grid {
-  display: flex;
   isolation: isolate;
   z-index: 1;
 }
@@ -128,11 +140,37 @@ html[data-enhanced-outlook-archive-button="true"] .enhanced-outlook-archive-labe
   position: absolute;
   box-sizing: border-box;
   overflow: hidden;
+  border: 0;
   border-inline-start: 4px solid;
   border-radius: 4px;
   padding: 3px 6px;
+  display: flex;
+  align-items: flex-start;
+  text-align: start;
+  font: inherit;
   font-size: 12px;
   font-weight: 600;
+  cursor: pointer;
+}
+
+.enhanced-outlook-next-day-event:hover {
+  filter: brightness(0.94);
+}
+
+.enhanced-outlook-next-day-event:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+
+.enhanced-outlook-next-day-notice:not(:empty) {
+  position: fixed;
+  inset-block-end: 24px;
+  inset-inline: 24px auto;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: Canvas;
+  color: CanvasText;
+  box-shadow: 0 1px 8px rgb(0 0 0 / 25%);
 }
 
 .enhanced-outlook-next-day-status {

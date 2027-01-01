@@ -58,3 +58,15 @@ body:has(#enabled:not(:checked)) #hint {
   padding: 6px 10px;
   width: 100%;
 }
+
+.cutoff-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-inline-start: 8px;
+}
+
+.cutoff-row select {
+  font: inherit;
+}

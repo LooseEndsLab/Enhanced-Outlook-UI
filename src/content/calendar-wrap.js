@@ -1,5 +1,6 @@
 const setCalendarWrapEnabled = (() => {
   const timedViewPath = /^\/calendar\/view\/(day|week|workweek)\/?$/i;
+  const eventSelector = '.templateColumnContent [role="button"][aria-label]';
   const scrollerSelector = '.inDayScrollContainer[data-is-scrollable="true"]';
   const monthFormatter = new Intl.DateTimeFormat('en', { month: 'long', timeZone: 'UTC' });
   const extensionClass = 'enhanced-outlook-next-day';
@@ -7,12 +8,14 @@ const setCalendarWrapEnabled = (() => {
     weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC'
   });
   let enabled = false;
+  let endHour = 3;
+  let pendingEvent;
   let frameRequest = 0;
   let mounted;
   let preview;
 
   const observer = new MutationObserver((changes) => {
-    if (!mounted || !mounted.grid.isConnected || changes.some(({ target }) => {
+    if (pendingEvent || !mounted || !mounted.grid.isConnected || changes.some(({ target }) => {
       const element = target.nodeType === Node.ELEMENT_NODE ? target : target.parentElement;
       return element && !element.closest('.' + extensionClass) &&
         (mounted.grid.contains(element) || mounted.axis.contains(element) ||
@@ -178,26 +181,100 @@ const setCalendarWrapEnabled = (() => {
     return null;
   }
 
+  function findEvent(column, label, index) {
+    return [...column.querySelectorAll(eventSelector)]
+      .filter((event) => event.getAttribute('aria-label') === label)[index];
+  }
+
+  function activateEvent(event) {
+    // Outlook positions its native event card against this element.
+    event.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+    event.focus({ preventScroll: true });
+    event.click();
+  }
+
+  function cancelPendingEvent() {
+    if (!pendingEvent) return;
+    clearTimeout(pendingEvent.timeout);
+    pendingEvent = null;
+  }
+
+  function openEvent(date, label, index) {
+    cancelPendingEvent();
+    const view = getGrid(document);
+    if (!view) return;
+    const column = view.columns[view.dates.indexOf(date)];
+    const nativeEvent = column && findEvent(column, label, index);
+    if (nativeEvent) {
+      activateEvent(nativeEvent);
+      return;
+    }
+
+    const request = { date, label, index, step: '' };
+    pendingEvent = request;
+    request.timeout = setTimeout(() => {
+      cancelPendingEvent();
+      const note = mounted?.note;
+      if (note) {
+        note.textContent = 'Outlook couldn’t open this event. Try opening it on its date.';
+        setTimeout(() => { note.textContent = ''; }, 4500);
+      }
+    }, 5000);
+    queue();
+  }
+
+  function openPendingEvent(view) {
+    if (!pendingEvent) return;
+    const { date, label, index } = pendingEvent;
+    const column = view.columns[view.dates.indexOf(date)];
+    if (column) {
+      const event = findEvent(column, label, index);
+      if (event) {
+        cancelPendingEvent();
+        activateEvent(event);
+      }
+      return;
+    }
+
+    const mode = timedViewPath.exec(location.pathname)?.[1].toLowerCase();
+    const key = mode + ':' + view.dates[0];
+    if (pendingEvent.step === key) return;
+    // In Work Week, the next date may be a weekend hidden in the current view.
+    const button = mode === 'workweek'
+      ? document.querySelector('button[aria-label="Day"][label="Day"]')
+      : document.querySelector('button[aria-label^="Go to ' +
+          (date > view.dates[0] ? 'next' : 'previous') + ' ' + mode + '"]');
+    if (button) {
+      pendingEvent.step = key;
+      button.click();
+      return true;
+    }
+  }
+
   function readEvents(column) {
     const origin = column.getBoundingClientRect();
     const view = column.ownerDocument.defaultView;
     const relative = (value, total) => (100 * value / total) + '%';
     if (!origin.height || !origin.width) return [];
-    return [...column.querySelectorAll('.templateColumnContent [role="button"][aria-label]')].map((event) => {
+    const counts = new Map();
+    return [...column.querySelectorAll(eventSelector)].flatMap((event) => {
       const eventBox = event.getBoundingClientRect();
       const style = view.getComputedStyle(event);
       const label = event.getAttribute('aria-label');
-      const title = event.textContent.trim() || label.split(/,\s*(?=\d{1,2}:\d{2})/)[0];
+      const index = counts.get(label) || 0;
+      counts.set(label, index + 1);
+      if (eventBox.top - origin.top >= origin.height * endHour / 24) return [];
+      const title = event.textContent.replace(/\p{Co}/gu, '').trim() || label.split(/,\s*(?=\d{1,2}:\d{2})/)[0];
       const accent = event.previousElementSibling;
-      return {
-        title, label,
+      return [{
+        title, label, index,
         top: relative(eventBox.top - origin.top, origin.height),
         height: relative(eventBox.height, origin.height),
         left: relative(eventBox.left - origin.left, origin.width),
         width: relative(eventBox.width, origin.width),
         background: style.backgroundColor, color: style.color,
         accent: accent ? view.getComputedStyle(accent).backgroundColor : style.color
-      };
+      }];
     });
   }
 
@@ -209,8 +286,10 @@ const setCalendarWrapEnabled = (() => {
       date, status, events: source ? readEvents(source) : []
     }));
     const widths = columns.map((column) => column.style.flexBasis);
-    const signature = JSON.stringify([dates, widths, payload, axisParts.map((part) => part.textContent)]);
-    if (mounted?.grid === grid && mounted.axis === axis && mounted.signature === signature) return;
+    const signature = JSON.stringify([endHour, dates, widths, payload, axisParts.map((part) => part.textContent)]);
+    const canReuse = mounted?.grid === grid && mounted.axis === axis &&
+      mounted.body.isConnected && mounted.times.isConnected;
+    if (canReuse && mounted.signature === signature) return;
 
     const fragment = document.createDocumentFragment();
     for (const row of rows) fragment.append(row.cloneNode(false));
@@ -229,10 +308,13 @@ const setCalendarWrapEnabled = (() => {
         column.append(status);
       }
       for (const event of day.events) {
-        const card = document.createElement('div');
+        const card = document.createElement('button');
+        card.type = 'button';
         card.className = 'enhanced-outlook-next-day-event';
         card.textContent = event.title;
         card.title = event.label;
+        card.setAttribute('aria-label', event.label);
+        card.addEventListener('click', () => openEvent(day.date, event.label, event.index));
         Object.assign(card.style, {
           top: event.top, height: event.height, left: event.left, width: event.width,
           backgroundColor: event.background, color: event.color, borderInlineStartColor: event.accent
@@ -242,7 +324,7 @@ const setCalendarWrapEnabled = (() => {
       fragment.append(column);
     }
 
-    if (mounted?.grid !== grid || mounted.axis !== axis) {
+    if (!canReuse) {
       unmount();
       mounted = {
         grid, axis, body: makeExtension(grid, 'enhanced-outlook-next-day-grid'),
@@ -250,7 +332,13 @@ const setCalendarWrapEnabled = (() => {
       };
       mounted.body.setAttribute('aria-label', 'Following day’s timed events');
       mounted.body.setAttribute('role', 'region');
-      // The continuation is a preview. Prevent Outlook's grid handlers from
+      mounted.gridContent = makeExtension(mounted.body, 'enhanced-outlook-next-day-content');
+      mounted.axisContent = makeExtension(mounted.times, 'enhanced-outlook-next-day-content');
+      mounted.note = document.createElement('div');
+      mounted.note.className = 'enhanced-outlook-next-day-notice';
+      mounted.note.setAttribute('role', 'status');
+      mounted.body.append(mounted.note);
+      // The extension handles its own cards. Prevent Outlook's grid handlers from
       // interpreting a click or drag here as a time in the original day.
       for (const type of ['pointerdown', 'mousedown', 'click', 'dblclick', 'contextmenu']) {
         mounted.body.addEventListener(type, (event) => event.stopPropagation());
@@ -259,8 +347,12 @@ const setCalendarWrapEnabled = (() => {
       sizeObserver.observe(axis);
     }
     mounted.signature = signature;
-    mounted.body.replaceChildren(fragment);
-    mounted.times.replaceChildren(...axisParts.map((part) => part.cloneNode(true)));
+    for (const surface of [mounted.body, mounted.times]) {
+      surface.style.setProperty('--enhanced-outlook-wrap-height', (endHour / 24 * 100) + '%');
+      surface.style.setProperty('--enhanced-outlook-wrap-scale', 24 / endHour);
+    }
+    mounted.gridContent.replaceChildren(fragment);
+    mounted.axisContent.replaceChildren(...axisParts.map((part) => part.cloneNode(true)));
   }
 
   function update() {
@@ -270,6 +362,7 @@ const setCalendarWrapEnabled = (() => {
       stopPreview();
       return;
     }
+    if (openPendingEvent(view)) return;
     const dates = view.dates.map(nextDate);
     const missing = dates.find((date) => !view.dates.includes(date));
     if (!missing) stopPreview();
@@ -287,6 +380,7 @@ const setCalendarWrapEnabled = (() => {
   function updateRoute() {
     observer.disconnect();
     if (!enabled || !timedViewPath.test(location.pathname)) {
+      cancelPendingEvent();
       unmount();
       stopPreview();
       return;
@@ -298,8 +392,14 @@ const setCalendarWrapEnabled = (() => {
     queue();
   }
 
-  return (active) => {
-    if (window.top !== window || enabled === active) return;
+  return (active, cutoffHour) => {
+    if (window.top !== window) return;
+    const cutoff = Number.isInteger(cutoffHour) && cutoffHour >= 1 && cutoffHour <= 24 ? cutoffHour : 3;
+    if (endHour !== cutoff) {
+      endHour = cutoff;
+      queue();
+    }
+    if (enabled === active) return;
     enabled = active;
     if (active) {
       window.navigation?.addEventListener('currententrychange', updateRoute);
